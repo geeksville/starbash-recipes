@@ -2,83 +2,83 @@
 kind = "recipe"
 
 [recipe]
-description = "Generate an 'SHO' (golden/blue Hubble palette) from HaOiii (and optionally SiiOiii) data. Green is the real Sii channel when present, otherwise a synthetic Ha/OIII blend."
+description = "Generate a golden/blue Hubble SHO palette from HaOiii (and optionally SiiOiii) data. When real Sii is present, maps Sii-dominant red, blended Ha/OIII/Sii green, and OIII blue; without Sii, falls back to synthetic green from Ha+OIII."
 
 [[stages]]
 
 name = "palette_sho"
-description = "SHO palette: R=Ha, G=Sii-or-synthetic, B=OIII"
+description = "SHO Hubble palette: R=Sii (+Ha), G=Ha/OIII/Sii blend (or synthetic), B=OIII"
 tool.name = "siril"
 #role = "palette"
 
 # Channels are selected out of the prior stage outputs by filename suffix
 # (_Ha / _OIII / _Sii). We load them by absolute path and re-save under canonical
-# names so Siril PixelMath ($Ha$ / $OIII$) can reference them.
+# names so Siril PixelMath ($SHO_Ha_raw$ / $SHO_OIII_raw$ / $SHO_Sii_raw$) can
+# reference them.
 #
-# The green line is a single template expression: if a _Sii channel is present it
-# expands to `load <sii>` (real Sii on green), otherwise to a `pm` blend of Ha+OIII.
+# Each channel is anchored at its dark sky floor (sky_floor: P5 of interior tile
+# medians, capped at the global median) rather than the global median alone, so
+# wide-field frames stay sky-anchored while nebula-filled close-ups do not clip
+# faint outer nebulosity to black.  Each channel's above-sky P99 maps to
+# `signal_reference` so all three channels enter rgbcomp on a comparable,
+# star-free footing; saturated star cores still clamp at 1 and stay white.
 script = '''
-    # Bring the noise-reduced Ha/OIII channels in under canonical names and
-    # normalize each to its own signal scale.  A plain -rescale 0..1 divides by
-    # the global max, which a duo-stack OIII channel pins at ~3 (a star), so its
-    # nebulosity enters rgbcomp ~8x fainter than Ha's and no colour control can
-    # lift it (doc/plans/duo-palette-orange.md).  Instead we subtract each
-    # channel's median (sky -> 0) and divide the above-sky signal by the
-    # channel's own P99 (read from the input file at expansion time), so all
-    # three channels contribute on a comparable, star-free footing; the P99
-    # maps to `signal_reference` (a small linear value, not 1.0) so the nebula
-    # keeps headroom for the display stretch and the top-1% does not blow out;
-    # bright stars still clip at 1 and stay white.
+    # Load and normalize Ha and OIII on a comparable sky-anchored P99 footing.
     load {[str(p) for p in input["ha"].full_paths if "_Ha" in str(p)][0]}
-    save SHO_Ha
-    pm "min(max($SHO_Ha$ - median($SHO_Ha$), 0) * {signal_scale([str(p) for p in input['ha'].full_paths if '_Ha' in str(p)][0])} * {parameters.signal_reference}, 1)"
-    save SHO_Ha
+    save SHO_Ha_raw
+    pm "min(max($SHO_Ha_raw$ - {sky_floor([str(p) for p in input['ha'].full_paths if '_Ha' in str(p)][0])}, 0) * {signal_scale([str(p) for p in input['ha'].full_paths if '_Ha' in str(p)][0])} * {parameters.signal_reference}, 1)"
+    save SHO_Ha_norm
     load {[str(p) for p in input["oiii"].full_paths if "_OIII" in str(p)][0]}
-    save SHO_OIII
-    pm "min(max($SHO_OIII$ - median($SHO_OIII$), 0) * {signal_scale([str(p) for p in input['oiii'].full_paths if '_OIII' in str(p)][0])} * {parameters.signal_reference}, 1)"
+    save SHO_OIII_raw
+    pm "min(max($SHO_OIII_raw$ - {sky_floor([str(p) for p in input['oiii'].full_paths if '_OIII' in str(p)][0])}, 0) * {signal_scale([str(p) for p in input['oiii'].full_paths if '_OIII' in str(p)][0])} * {parameters.signal_reference}, 1)"
+    save SHO_OIII_norm
+
+    # Load and normalize real Sii if present.
+    {'load ' + [str(p) for p in input["sii"].full_paths if "_Sii" in str(p)][0] if [str(p) for p in input["sii"].full_paths if "_Sii" in str(p)] else ''}
+    {'save SHO_Sii_raw' if [str(p) for p in input["sii"].full_paths if "_Sii" in str(p)] else ''}
+    {'pm "min(max($SHO_Sii_raw$ - ' + str(sky_floor([str(p) for p in input['sii'].full_paths if '_Sii' in str(p)][0])) + ', 0) * ' + str(signal_scale([str(p) for p in input['sii'].full_paths if '_Sii' in str(p)][0])) + ' * ' + str(parameters.signal_reference) + ', 1)"' if [str(p) for p in input['sii'].full_paths if '_Sii' in str(p)] else ''}
+    {'save SHO_Sii_norm' if [str(p) for p in input["sii"].full_paths if "_Sii" in str(p)] else ''}
+
+    # Build the three RGB channels before boosting/suppression:
+    # - With real Sii (Hubble SHO): R = (1 - ha_in_red) * Sii + ha_in_red * Ha,
+    #   G = (1 - sii_green_blend) * (ha_weight * Ha + oiii_weight * OIII) + sii_green_blend * Sii,
+    #   B = OIII.  Sii drives the golden-orange outer shells, while blending Ha/OIII/Sii
+    #   into G prevents hollow-green purple troughs in OIII cores and brick-red shells.
+    # - Without real Sii (single-duo HaOiii fallback): R = Ha,
+    #   G = ha_weight * Ha + oiii_weight * OIII, B = OIII.
+    {'pm "$SHO_Sii_norm$ * ' + str(1.0 - parameters.ha_in_red) + ' + $SHO_Ha_norm$ * ' + str(parameters.ha_in_red) + '"' if [str(p) for p in input['sii'].full_paths if '_Sii' in str(p)] else 'load SHO_Ha_norm'}
+    save SHO_Ha
+    {'pm "($SHO_Ha_norm$ * ' + str(parameters.ha_weight) + ' + $SHO_OIII_norm$ * ' + str(parameters.oiii_weight) + ') * ' + str(1.0 - parameters.sii_green_blend) + ' + $SHO_Sii_norm$ * ' + str(parameters.sii_green_blend) + '"' if [str(p) for p in input['sii'].full_paths if '_Sii' in str(p)] else 'pm "$SHO_Ha_norm$ * ' + str(parameters.ha_weight) + ' + $SHO_OIII_norm$ * ' + str(parameters.oiii_weight) + '"'}
+    save SHO_SynGreen
+    load SHO_OIII_norm
     save SHO_OIII
 
-    # Green channel: use the real Sii channel if present, otherwise synthesize
-    # one from the (already normalized) Ha+OIII channels.
-    {'load ' + [str(p) for p in input["sii"].full_paths if "_Sii" in str(p)][0] if [str(p) for p in input["sii"].full_paths if "_Sii" in str(p)] else 'pm "$SHO_Ha$ * ' + str(parameters.ha_weight) + ' + $SHO_OIII$ * ' + str(parameters.oiii_weight) + '"'}
-    save SHO_SynGreen
-    # The real-Sii branch gets the same anchored normalization as Ha/OIII above;
-    # the synthetic blend is already on their scale and must not be re-scaled.
-    {'pm "min(max($SHO_SynGreen$ - median($SHO_SynGreen$), 0) * ' + str(signal_scale([str(p) for p in input['sii'].full_paths if '_Sii' in str(p)][0])) + ' * ' + str(parameters.signal_reference) + ', 1)"' if [str(p) for p in input['sii'].full_paths if '_Sii' in str(p)] else ''}
-    save SHO_SynGreen
-    # Boost the above-sky signal of each non-red channel.  The normalization
-    # above made the sky exactly 0, which is also the anchor here - not Siril's
-    # median(), whose histogram median jumps up onto the signal once roughly
-    # half the pixels are clipped to 0.  At strength 1 this is the identity;
-    # the clipped sky stays at 0 and stars stay at 1.
+    # Boost the above-sky signal of green and blue.  The normalization above
+    # made the sky 0, which is the anchor here.  At strength 1 this is the
+    # identity; sky stays at 0 and white star cores stay at 1.
     pm "$SHO_SynGreen$ + ({parameters.green_strength} - 1) * $SHO_SynGreen$ * (1 - $SHO_SynGreen$) / (1 + ({parameters.green_strength} - 1) * $SHO_SynGreen$)"
     save SHO_SynGreen
 
-    # Boost blue only after synthesizing green: a target without real Sii uses
-    # the UNBOOSTED OIII in its green blend, so the controls remain independent.
+    # Boost blue after synthesizing green so the green blend uses unboosted OIII
+    # and the controls remain independent.
     pm "$SHO_OIII$ + ({parameters.blue_strength} - 1) * $SHO_OIII$ * (1 - $SHO_OIII$) / (1 + ({parameters.blue_strength} - 1) * $SHO_OIII$)"
     save SHO_OIII
 
-    # For real Sii, the stronger of the boosted green/blue signals controls
-    # red suppression (not their sum, which would double-count overlap).
-    # Synthetic green contains Ha, so use ONLY blue on single-duo targets:
-    # otherwise an Ha-only nebula would suppress its own red channel.
-    pm "max($SHO_OIII$, {'$SHO_SynGreen$' if [str(p) for p in input['sii'].full_paths if '_Sii' in str(p)] else '0'})"
+    # Suppress red where boosted OIII dominates, preventing violet/purple casts
+    # in OIII cores while preserving golden Sii+Ha shells and white star cores.
+    load SHO_OIII
     save SHO_Companion
-    # Suppress Ha in proportion to how strongly real Sii and/or OIII dominate
-    # it: A*C/(A+C) is Ha's above-sky signal A scaled by the companion dominance
-    # ratio C/(A+C), so the red cast is silenced where the boosted companion
-    # wins (and grows with the companion's strength).  (1 - min(R, G, B))
-    # protects white star cores only - the old (1 - Ha) also shielded bright
-    # red nebula that the companion should have tamed.
     pm "$SHO_Ha$ - {parameters.red_suppression} * $SHO_Ha$ * $SHO_Companion$ / ($SHO_Ha$ + $SHO_Companion$ + 0.000001) * (1 - min($SHO_Ha$, min($SHO_SynGreen$, $SHO_OIII$)))"
     save SHO_Ha
 
-    # Merge into an SHO image: R=Ha, G=SynGreen (Sii or synthetic), B=OIII
-    rgbcomp SHO_Ha SHO_SynGreen SHO_OIII -out=SHO_results
+    # Linear average-neutral green suppression: removes excess green cast above
+    # (R + B) / 2 without altering R or B, turning Ha-green into classic Hubble
+    # gold/blue while leaving white stars and sky untouched.
+    pm "$SHO_SynGreen$ - {parameters.green_suppression} * max($SHO_SynGreen$ - 0.5 * ($SHO_Ha$ + $SHO_OIII$), 0)"
+    save SHO_SynGreen
 
-    # Keep the synthetic green selected by ha_weight / oiii_weight. Inverted
-    # rmgreen used to floor it at (R+B)/2 and alter red/blue as well.
+    # Merge into an SHO image: R=SHO_Ha, G=SHO_SynGreen, B=SHO_OIII
+    rgbcomp SHO_Ha SHO_SynGreen SHO_OIII -out=SHO_results
 
     # Move to the final output location
     load SHO_results
@@ -146,27 +146,42 @@ name = ["SHO.fits"]
 [[stages.parameters]]
 name = "ha_weight"
 default = 0.4                                                              # Value used if not overriden
-description = "Ha contribution when synthesizing the green channel (0..1)"
+description = "Ha weight in the Ha/OIII green blend (0..1)"
 
 [[stages.parameters]]
 name = "oiii_weight"
 default = 0.6                                                                # Value used if not overriden
-description = "OIII contribution when synthesizing the green channel (0..1)"
+description = "OIII weight in the Ha/OIII green blend (0..1)"
+
+[[stages.parameters]]
+name = "ha_in_red"
+default = 0.25
+description = "Fraction of Ha mixed into the Sii red channel when real Sii is present (0 = pure Sii, 0.25 = warm Hubble gold; 0..1)"
+
+[[stages.parameters]]
+name = "sii_green_blend"
+default = 0.2
+description = "Fraction of real Sii blended into the green channel when real Sii is present (keeps Sii shells warm gold instead of brick red; 0..1)"
 
 [[stages.parameters]]
 name = "green_strength"
-default = 2
-description = "Boost Sii (or synthetic green) signal above its sky median; 1 = unchanged, try 1.5 for Ha-dominant targets (>=1)"
+default = 1.0
+description = "Boost green channel signal above its sky floor; 1 = unchanged (>=1)"
 
 [[stages.parameters]]
 name = "blue_strength"
-default = 2.0
-description = "Boost OIII (blue) signal above its sky median; 1 = unchanged, try 2.0 for Ha-dominant targets (>=1)"
+default = 1.0
+description = "Boost OIII (blue) signal above its sky floor; 1 = unchanged, try 1.5..2.0 for extra blue (>=1)"
 
 [[stages.parameters]]
 name = "red_suppression"
-default = 0.3
-description = "Suppress Ha in proportion to how strongly boosted OIII (or real Sii) exceeds Ha's own above-sky signal; synthetic green is ignored. 0 = unchanged, 1 = strongest (0..1)"
+default = 0.5
+description = "Suppress red where boosted OIII dominates to prevent violet/purple cores; 0 = unchanged, 1 = strongest (0..1)"
+
+[[stages.parameters]]
+name = "green_suppression"
+default = 1.0
+description = "Suppress excess green above (R + B) / 2 without altering R or B (SCNR-style green removal); 0 = keep green, 1 = classic golden/blue Hubble palette (0..1)"
 
 [[stages.parameters]]
 name = "signal_reference"
