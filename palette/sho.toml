@@ -53,9 +53,12 @@ script = '''
     load SHO_OIII_norm
     save SHO_OIII
 
-    # Boost the above-sky signal of green and blue.  The normalization above
-    # made the sky 0, which is the anchor here.  At strength 1 this is the
-    # identity; sky stays at 0 and white star cores stay at 1.
+    # Boost the above-sky signal of red, green, and blue.  The normalization
+    # above made the sky 0, which is the anchor here.  At strength 1 this is
+    # the identity; sky stays at 0 and white star cores stay at 1.
+    pm "$SHO_Ha$ + ({parameters.red_strength} - 1) * $SHO_Ha$ * (1 - $SHO_Ha$) / (1 + ({parameters.red_strength} - 1) * $SHO_Ha$)"
+    save SHO_Ha
+
     pm "$SHO_SynGreen$ + ({parameters.green_strength} - 1) * $SHO_SynGreen$ * (1 - $SHO_SynGreen$) / (1 + ({parameters.green_strength} - 1) * $SHO_SynGreen$)"
     save SHO_SynGreen
 
@@ -160,22 +163,27 @@ description = "Fraction of Ha mixed into the Sii red channel when real Sii is pr
 
 [[stages.parameters]]
 name = "sii_green_blend"
-default = 0.2
-description = "Fraction of real Sii blended into the green channel when real Sii is present (keeps Sii shells warm gold instead of brick red; 0..1)"
+default = 0.35
+description = "Fraction of real Sii blended into the green channel when real Sii is present (keeps Sii shells warm golden-orange instead of brick red; 0..1)"
+
+[[stages.parameters]]
+name = "red_strength"
+default = 1.5
+description = "Boost red (Sii/Ha) signal above its sky floor; 1 = unchanged, try 1.4..1.8 for richer golden-orange shells (>=1)"
 
 [[stages.parameters]]
 name = "green_strength"
-default = 1.0
+default = 1.3
 description = "Boost green channel signal above its sky floor; 1 = unchanged (>=1)"
 
 [[stages.parameters]]
 name = "blue_strength"
-default = 1.0
-description = "Boost OIII (blue) signal above its sky floor; 1 = unchanged, try 1.5..2.0 for extra blue (>=1)"
+default = 1.4
+description = "Boost OIII (blue) signal above its sky floor; 1 = unchanged, try 1.3..2.0 for vivid sky-blue cores (>=1)"
 
 [[stages.parameters]]
 name = "red_suppression"
-default = 0.5
+default = 0.8
 description = "Suppress red where boosted OIII dominates to prevent violet/purple cores; 0 = unchanged, 1 = strongest (0..1)"
 
 [[stages.parameters]]
