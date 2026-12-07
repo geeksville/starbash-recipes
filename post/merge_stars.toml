@@ -111,16 +111,16 @@ name = ["{input[0].full_paths[0].stem.replace('hms_starless_', 'merged_')}.fits"
 
 [[stages.parameters]]
 name = "stretch"
-default = 1000.0
+default = 500.0
 description = "asinh stretch factor applied to the normalized starmask before blending (higher = more faint stars visible)"
 
 [[stages.parameters]]
 name = "star_amount"
-default = 0.85
+default = 0.6
 description = "Opacity/brightness multiplier for the stretched star layer before screen-blending (0 = starless, 1 = full brightness; 0..1)"
 
 [[stages.parameters]]
 name = "star_residual_removal"
-default = 0.85
+default = 0.1
 description = "How much residual star light is knocked out of the starless under the star mask before blending (0 = keep it, 1 = fully remove). The residuals carry the palette's narrowband star tint; removing them lets the neutral star layer show"
 
