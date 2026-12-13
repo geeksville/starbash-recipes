@@ -56,20 +56,24 @@ script = '''
     # Knock out residual palette-tinted star light from the starless using the
     # normalized stencil so residual removal matches the actual tightened star
     # footprint instead of punching dark halos around bright stars.
+    # Siril's ``save`` unlinks the previous file before creating the new one, and
+    # that unlink fails on Windows while the file is still open as a PixelMath
+    # ``$name$`` operand, so the dimmed starless gets a fresh name (``_clean``)
+    # rather than overwriting ``starless`` (see starbash-recipes/palette/sho.toml).
     pm "min($starless$ * (1 - {parameters.star_residual_removal} * min($starmask_flat$ / (max($starmask_flat$) + 1.0e-9), 1)), 1)"
-    save starless
+    save starless_clean
 
     {siril_line(input["broadband"], 'load "%s"', input["broadband"].full_paths[0] if input["broadband"].full_paths else "")}
     {siril_line(input["broadband"], "save broadband", "")}
     {siril_line(input["broadband"], "rgbcomp broadband broadband broadband -out=broadband_rgb", "")}
     {siril_line(input["broadband"], 'pm "$broadband_rgb$ * $starmask_flat$"', "")}
-    {siril_line(input["broadband"], "save starmask", "")}
-    {siril_line(input["broadband"], "load starmask", "")}
+    {siril_line(input["broadband"], "save starmask_stars", "")}
+    {siril_line(input["broadband"], "load starmask_stars", "")}
     {'load starmask_flat' if not input['broadband'].full_paths else ''}
     asinh -human {parameters.stretch}
     save stars
 
-    pm "1 - (1 - $starless$) * (1 - min($stars$ * {parameters.star_amount}, 1))"
+    pm "1 - (1 - $starless_clean$) * (1 - min($stars$ * {parameters.star_amount}, 1))"
     save results
 
     load results

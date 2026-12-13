@@ -20,21 +20,26 @@ tool.name = "siril"
 script = '''
     # Bring the noise-reduced Ha and OIII channels in under canonical names.
     # Rescale each to 0..1 so both channels enter rgbcomp on the same footing.
+    #
+    # The rescaled copies get a fresh ``_r`` name: Siril's ``save`` unlinks the
+    # previous file before creating the new one, and that unlink fails on Windows
+    # while the file is still open as a PixelMath ``$name$`` operand, so no
+    # scratch name may be written twice (see starbash-recipes/palette/sho.toml).
     load {[str(p) for p in input["ha"].full_paths if "_Ha" in str(p)][0]}
     save HOO_Ha
     pm "$HOO_Ha$" -rescale 0.0 1.0
-    save HOO_Ha
+    save HOO_Ha_r
     load {[str(p) for p in input["oiii"].full_paths if "_OIII" in str(p)][0]}
     save HOO_OIII
     pm "$HOO_OIII$" -rescale 0.0 1.0
-    save HOO_OIII
+    save HOO_OIII_r
 
     # Green channel: OIII, optionally blended with a little Ha to shift the hue.
-    pm "$HOO_Ha$ * {parameters.green_ha_weight} + $HOO_OIII$ * {1.0 - parameters.green_ha_weight}" -rescale 0.0 1.0
+    pm "$HOO_Ha_r$ * {parameters.green_ha_weight} + $HOO_OIII_r$ * {1.0 - parameters.green_ha_weight}" -rescale 0.0 1.0
     save HOO_Green
 
     # Merge into an HOO image: R=Ha, G=Green (OIII/blend), B=OIII
-    rgbcomp HOO_Ha HOO_Green HOO_OIII -out=HOO_results
+    rgbcomp HOO_Ha_r HOO_Green HOO_OIII_r -out=HOO_results
 
     # Move to the final output location
     load HOO_results

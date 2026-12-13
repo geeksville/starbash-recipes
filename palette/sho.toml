@@ -56,43 +56,49 @@ script = '''
     # Boost the above-sky signal of red, green, and blue.  The normalization
     # above made the sky 0, which is the anchor here.  At strength 1 this is
     # the identity; sky stays at 0 and white star cores stay at 1.
+    #
+    # Every step after the base channels writes a *fresh* name (``_b`` boost,
+    # ``_s`` suppressed, ``_f`` final): Siril's ``save`` unlinks the previous
+    # file before creating the new one, and that unlink fails on Windows while
+    # the file is still open as a PixelMath ``$name$`` operand, so re-saving a
+    # name (e.g. ``save SHO_OIII`` a second time) aborts the whole script there.
     pm "$SHO_Ha$ + ({parameters.red_strength} - 1) * $SHO_Ha$ * (1 - $SHO_Ha$) / (1 + ({parameters.red_strength} - 1) * $SHO_Ha$)"
-    save SHO_Ha
+    save SHO_Ha_b
 
     pm "$SHO_SynGreen$ + ({parameters.green_strength} - 1) * $SHO_SynGreen$ * (1 - $SHO_SynGreen$) / (1 + ({parameters.green_strength} - 1) * $SHO_SynGreen$)"
-    save SHO_SynGreen
+    save SHO_SynGreen_b
 
     # Boost blue after synthesizing green so the green blend uses unboosted OIII
     # and the controls remain independent.
     pm "$SHO_OIII$ + ({parameters.blue_strength} - 1) * $SHO_OIII$ * (1 - $SHO_OIII$) / (1 + ({parameters.blue_strength} - 1) * $SHO_OIII$)"
-    save SHO_OIII
+    save SHO_OIII_b
 
     # Suppress red where boosted OIII dominates, preventing violet/purple casts
     # in OIII cores while preserving golden Sii+Ha shells and white star cores.
-    load SHO_OIII
+    load SHO_OIII_b
     save SHO_Companion
-    pm "$SHO_Ha$ - {parameters.red_suppression} * $SHO_Ha$ * $SHO_Companion$ / ($SHO_Ha$ + $SHO_Companion$ + 0.000001) * (1 - min($SHO_Ha$, min($SHO_SynGreen$, $SHO_OIII$)))"
-    save SHO_Ha
+    pm "$SHO_Ha_b$ - {parameters.red_suppression} * $SHO_Ha_b$ * $SHO_Companion$ / ($SHO_Ha_b$ + $SHO_Companion$ + 0.000001) * (1 - min($SHO_Ha_b$, min($SHO_SynGreen_b$, $SHO_OIII_b$)))"
+    save SHO_Ha_s
 
     # Linear average-neutral green suppression: removes excess green cast above
     # (R + B) / 2 without altering R or B, turning Ha-green into classic Hubble
     # gold/blue while leaving white stars and sky untouched.
-    pm "$SHO_SynGreen$ - {parameters.green_suppression} * max($SHO_SynGreen$ - 0.5 * ($SHO_Ha$ + $SHO_OIII$), 0)"
-    save SHO_SynGreen
+    pm "$SHO_SynGreen_b$ - {parameters.green_suppression} * max($SHO_SynGreen_b$ - 0.5 * ($SHO_Ha_s$ + $SHO_OIII_b$), 0)"
+    save SHO_SynGreen_s
 
     # Optional linear saturation scaling toward Rec.709 luminance (1.0 = full,
     # < 1.0 = softer, more natural tones without shifting hues, sky, or stars).
-    pm "0.2126 * $SHO_Ha$ + 0.7152 * $SHO_SynGreen$ + 0.0722 * $SHO_OIII$"
+    pm "0.2126 * $SHO_Ha_s$ + 0.7152 * $SHO_SynGreen_s$ + 0.0722 * $SHO_OIII_b$"
     save SHO_Luma
-    pm "$SHO_Luma$ + {parameters.saturation} * ($SHO_Ha$ - $SHO_Luma$)"
-    save SHO_Ha
-    pm "$SHO_Luma$ + {parameters.saturation} * ($SHO_SynGreen$ - $SHO_Luma$)"
-    save SHO_SynGreen
-    pm "$SHO_Luma$ + {parameters.saturation} * ($SHO_OIII$ - $SHO_Luma$)"
-    save SHO_OIII
+    pm "$SHO_Luma$ + {parameters.saturation} * ($SHO_Ha_s$ - $SHO_Luma$)"
+    save SHO_Ha_f
+    pm "$SHO_Luma$ + {parameters.saturation} * ($SHO_SynGreen_s$ - $SHO_Luma$)"
+    save SHO_SynGreen_f
+    pm "$SHO_Luma$ + {parameters.saturation} * ($SHO_OIII_b$ - $SHO_Luma$)"
+    save SHO_OIII_f
 
-    # Merge into an SHO image: R=SHO_Ha, G=SHO_SynGreen, B=SHO_OIII
-    rgbcomp SHO_Ha SHO_SynGreen SHO_OIII -out=SHO_results
+    # Merge into an SHO image: R=SHO_Ha_f, G=SHO_SynGreen_f, B=SHO_OIII_f
+    rgbcomp SHO_Ha_f SHO_SynGreen_f SHO_OIII_f -out=SHO_results
 
     # Move to the final output location
     load SHO_results
