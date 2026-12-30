@@ -21,6 +21,8 @@ script = '''
         rotate_deg=context["parameters"].rotate_deg,
         crop_width=context["parameters"].crop_width,
         crop_height=context["parameters"].crop_height,
+        offset_x=context["parameters"].offset_x,
+        offset_y=context["parameters"].offset_y,
         flip_x=context["parameters"].flip_x,
         flip_y=context["parameters"].flip_y,
     )
@@ -48,6 +50,16 @@ description = "Maximum crop width, in pixels or as a percentage of the source wi
 name = "crop_height"
 default = "80%"
 description = "Maximum crop height, in pixels or as a percentage of the source height; rounded down to a multiple of 16"
+
+[[stages.parameters]]
+name = "offset_x"
+default = 0
+description = "Shift the crop right (positive) or left (negative) by this many pixels; clamped so the crop stays inside the image. Use it when the object or the cleanest part of the stack is off centre."
+
+[[stages.parameters]]
+name = "offset_y"
+default = 0
+description = "Shift the crop down (positive) or up (negative) by this many pixels; clamped so the crop stays inside the image."
 
 [[stages.parameters]]
 name = "rotate_deg"
