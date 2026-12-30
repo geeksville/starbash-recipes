@@ -24,11 +24,13 @@ tool.name = "siril"
 # star-free footing; saturated star cores still clamp at 1 and stay white.
 script = '''
     # Load and normalize Ha and OIII on a comparable sky-anchored P99 footing.
-    load {[str(p) for p in input["ha"].full_paths if "_Ha" in str(p)][0]}
+    # The quoted path keeps Siril's whitespace-splitting parser happy if a space
+    # is in the input path (issue #33).
+    load "{[str(p) for p in input["ha"].full_paths if "_Ha" in str(p)][0]}"
     save SHO_Ha_raw
     pm "min(max($SHO_Ha_raw$ - {sky_floor([str(p) for p in input['ha'].full_paths if '_Ha' in str(p)][0])}, 0) * {signal_scale([str(p) for p in input['ha'].full_paths if '_Ha' in str(p)][0])} * {parameters.signal_reference}, 1)"
     save SHO_Ha_norm
-    load {[str(p) for p in input["oiii"].full_paths if "_OIII" in str(p)][0]}
+    load "{[str(p) for p in input["oiii"].full_paths if "_OIII" in str(p)][0]}"
     save SHO_OIII_raw
     pm "min(max($SHO_OIII_raw$ - {sky_floor([str(p) for p in input['oiii'].full_paths if '_OIII' in str(p)][0])}, 0) * {signal_scale([str(p) for p in input['oiii'].full_paths if '_OIII' in str(p)][0])} * {parameters.signal_reference}, 1)"
     save SHO_OIII_norm

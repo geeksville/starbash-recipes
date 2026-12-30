@@ -25,11 +25,13 @@ script = '''
     # previous file before creating the new one, and that unlink fails on Windows
     # while the file is still open as a PixelMath ``$name$`` operand, so no
     # scratch name may be written twice (see starbash-recipes/palette/sho.toml).
-    load {[str(p) for p in input["ha"].full_paths if "_Ha" in str(p)][0]}
+    # Paths are quoted as a *single* token because Siril's parser splits
+    # arguments on whitespace (issue #33).
+    load "{[str(p) for p in input["ha"].full_paths if "_Ha" in str(p)][0]}"
     save HOO_Ha
     pm "$HOO_Ha$" -rescale 0.0 1.0
     save HOO_Ha_r
-    load {[str(p) for p in input["oiii"].full_paths if "_OIII" in str(p)][0]}
+    load "{[str(p) for p in input["oiii"].full_paths if "_OIII" in str(p)][0]}"
     save HOO_OIII
     pm "$HOO_OIII$" -rescale 0.0 1.0
     save HOO_OIII_r

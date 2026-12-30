@@ -13,12 +13,14 @@ priority = 2000
 
 # Notice: the following script should be shared between dual duo **and** single duo workflows.  We shouldn't need to delcare it twice.
 script = '''
-    # Convert Bias Frames to .fit files
-    link frames -out={process_dir}
-    cd {process_dir}
+    # Convert Bias Frames to .fit files.  Paths are quoted as a *single* token
+    # because Siril's parser splits arguments on whitespace: a space in the cache
+    # or output path would otherwise break the command (issue #33).
+    link frames "-out={process_dir}"
+    cd "{process_dir}"
 
     # Stack frames
-    stack frames rej 3 3 -nonorm -out={output.base}
+    stack frames rej 3 3 -nonorm "-out={output.base}"
     '''
 
 [[stages.inputs]]

@@ -12,15 +12,17 @@ tool.name = "siril"
 
 # Notice: the following script should be shared between dual duo **and** single duo workflows.  We shouldn't need to delcare it twice.
 script = '''
-    # Create a sequence from the raw flat frames
-    link flat -out={process_dir}
-    cd {process_dir}
+    # Create a sequence from the raw flat frames.  Paths are quoted as a *single*
+    # token because Siril's parser splits arguments on whitespace: a space in the
+    # cache, master or output path would otherwise break the command (issue #33).
+    link flat "-out={process_dir}"
+    cd "{process_dir}"
 
     # Calibrate the flat frames using master bias
-    calibrate flat -bias={input["bias"].full}
+    calibrate flat "-bias={input["bias"].full}"
 
     # Stack the pre-processed (calibrated) flat frames
-    stack pp_flat rej 3 3 -norm=mul -out={output.base}
+    stack pp_flat rej 3 3 -norm=mul "-out={output.base}"
     '''
 
 [[stages.inputs]]

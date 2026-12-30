@@ -14,12 +14,14 @@ temporaries = ["pp_{light_base}*"]
 
 # Notice: the following script should be shared between dual duo **and** single duo workflows.  We shouldn't need to delcare it twice.
 script = '''
-    # Create a sequence from the raw light frames, seq file goes to process_dir
-    link {light_base} -out={process_dir}
-    cd {process_dir}
+    # Create a sequence from the raw light frames, seq file goes to process_dir.
+    # Paths are quoted as a *single* token because Siril's parser splits arguments
+    # on whitespace: a space in the cache or master path would break the command.
+    link {light_base} "-out={process_dir}"
+    cd "{process_dir}"
 
     # Calibrate the light frames using master bias and flat
-    calibrate {light_base} -bias={input["bias"].full} -flat={input["flat"].full} {parameters.options}
+    calibrate {light_base} "-bias={input["bias"].full}" "-flat={input["flat"].full}" {parameters.options}
 
     # Remove background gradient on a per-frame basis (generates bkg_pp_light.seq)
     seqsubsky pp_{light_base} 1
