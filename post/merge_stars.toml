@@ -10,7 +10,11 @@ description = "Screen-blend the removed stars back into the stretched starless i
 tool.name = "siril"
 
 # Base = hms_starless_<palette>.fits (VeraLux, already stretched).
-# Star layer = its sibling starmask_<palette>.fits (starnet, linear/unstretched),
+# Star layer = its sibling hms_starmask_<palette>.fits (VeraLux's corrected copy of
+# the starnet mask: any light a galaxy core lost to star removal has already been moved
+# back into the starless picture, starbash issue #31, so the core is not counted twice).
+# The raw starnet mask (starmask_<palette>.fits) is still on disk but is deliberately
+# *not* what gets blended here.
 # autostretched into the same tonal range, then screen-blended back over the
 # starless image.
 #
@@ -30,7 +34,7 @@ script = '''
     load "{input[0].full_paths[0]}"
     save starless
 
-    load "{str(input[0].full_paths[0].parent / (input[0].full_paths[0].stem.replace('hms_starless_', 'starmask_') + '.fits'))}"
+    load "{str(input[0].full_paths[0].parent / (input[0].full_paths[0].stem.replace('hms_starless_', 'hms_starmask_') + '.fits'))}"
     save starmask
     # Neutral stencil: the mask's per-pixel luminance (split -> average -> RGB),
     # then normalize overly-bright masks (e.g. P99-scaled SHO starmasks whose
@@ -49,7 +53,7 @@ script = '''
     load rchan
     pm "max(($rchan$ + $gchan$ + $bchan$) / 3, 0)"
     save luma
-    pm "$luma$ / ($luma$ + {starmask_compression(str(input[0].full_paths[0].parent / (input[0].full_paths[0].stem.replace('hms_starless_', 'starmask_') + '.fits')))} * (1 - $luma$) + 1.0e-9)"
+    pm "$luma$ / ($luma$ + {starmask_compression(str(input[0].full_paths[0].parent / (input[0].full_paths[0].stem.replace('hms_starless_', 'hms_starmask_') + '.fits')))} * (1 - $luma$) + 1.0e-9)"
     save luma_norm
     rgbcomp luma_norm luma_norm luma_norm -out=starmask_flat
 

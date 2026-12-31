@@ -23,6 +23,13 @@ kind = "job"
 after = "(veralux|merge_stars).*" # the name of the step we want to follow
 multiplex = true # one task per upstream file, so multi-file stacks (e.g. Ha/OIII) each get a thumbnail
 
+# VeraLux's second output is the corrected star layer (hms_starmask_<palette>.fits),
+# a pipeline intermediate merge_stars consumes - not a picture to thumbnail.
+[[stages.inputs.requires]]
+kind = "filename"
+value = "hms_starmask"
+mode = "exclude"
+
 [[stages.inputs.requires]]
 kind = "min_count"
 value = 1          # At this point if we don't have any valid inputs, reject this stage from consideration
